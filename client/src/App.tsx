@@ -1,5 +1,5 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import Navbar from './components/Navbar'
 import Sidebar from './components/Sidebar'
@@ -7,6 +7,9 @@ import SystemBanner from './components/SystemBanner'
 
 import Dashboard from './pages/Dashboard'
 import Tasks from './pages/Tasks'
+import Analytics from './pages/Analytics'
+import SettingsPage from './pages/Settings'
+import type { SettingsPreferences } from './pages/Settings'
 
 import type { Task } from './types/task'
 
@@ -43,16 +46,50 @@ const initialTasks: Task[] = [
   },
 ]
 
+const pageHashes: Record<string, string> = {
+  Dashboard: '#/dashboard',
+  Tasks: '#/tasks',
+  Analytics: '#/analytics',
+  Settings: '#/settings',
+}
+
+function getPageFromHash() {
+  const hash = window.location.hash
+  const page = Object.entries(pageHashes).find(([, route]) => route === hash)
+  return page?.[0] ?? 'Dashboard'
+}
+
 function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [activePage, setActivePage] = useState('Dashboard')
+  const [activePage, setActivePage] = useState(getPageFromHash)
   const [openCreateForm, setOpenCreateForm] = useState(false)
+  const [settingsPreferences, setSettingsPreferences] =
+    useState<SettingsPreferences>({
+      emailNotifications: true,
+      taskReminders: true,
+    })
 
   // Shared task state: survives navigation between pages.
   const [tasks, setTasks] = useState<Task[]>(initialTasks)
 
+  useEffect(() => {
+    const syncPageWithLocation = () => setActivePage(getPageFromHash())
+    window.addEventListener('hashchange', syncPageWithLocation)
+
+    return () => window.removeEventListener('hashchange', syncPageWithLocation)
+  }, [])
+
+  const handleNavigate = (page: string) => {
+    setActivePage(page)
+    const hash = pageHashes[page]
+
+    if (hash && window.location.hash !== hash) {
+      window.location.hash = hash
+    }
+  }
+
   const handleCreateNew = () => {
-    setActivePage('My Tasks')
+    handleNavigate('Tasks')
     setOpenCreateForm(true)
   }
 
@@ -89,12 +126,22 @@ function App() {
     )
   }
 
+  const handlePreferenceChange = (
+    key: keyof SettingsPreferences,
+    enabled: boolean
+  ) => {
+    setSettingsPreferences((currentPreferences) => ({
+      ...currentPreferences,
+      [key]: enabled,
+    }))
+  }
+
   const renderPage = () => {
     switch (activePage) {
       case 'Dashboard':
         return <Dashboard onCreateNew={handleCreateNew} />
 
-      case 'My Tasks':
+      case 'Tasks':
         return (
           <Tasks
             tasks={tasks}
@@ -103,6 +150,17 @@ function App() {
             onDelete={handleDeleteTask}
             openCreateForm={openCreateForm}
             onCreateFormOpened={() => setOpenCreateForm(false)}
+          />
+        )
+
+      case 'Analytics':
+        return <Analytics tasks={tasks} />
+
+      case 'Settings':
+        return (
+          <SettingsPage
+            preferences={settingsPreferences}
+            onPreferenceChange={handlePreferenceChange}
           />
         )
 
@@ -123,14 +181,14 @@ function App() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <Navbar />
+      <Navbar activePage={activePage} onNavigate={handleNavigate} />
 
       <div className="flex">
         <Sidebar
           isOpen={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
           activeItem={activePage}
-          onNavigate={setActivePage}
+          onNavigate={handleNavigate}
         />
 
         <main className="min-w-0 flex-1 px-4 py-8 md:px-8">

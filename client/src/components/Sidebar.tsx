@@ -23,7 +23,7 @@ interface SidebarProps {
 
 const navigationItems = [
   { label: 'Dashboard', icon: LayoutDashboard },
-  { label: 'My Tasks', icon: CheckSquare },
+  { label: 'Tasks', icon: CheckSquare },
   { label: 'Projects', icon: FolderKanban },
   { label: 'Documents', icon: FileText },
   { label: 'Team Members', icon: Users },
